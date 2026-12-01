@@ -227,6 +227,9 @@ pub fn stream(
 
     if emitted == 0 && !status.is_some_and(|status| status.success()) {
         let stderr = stderr_rx.recv_timeout(GRACE).unwrap_or_default();
+        if stderr.is_empty() && is_missing_exec_exit(tool, status) {
+            return Err(ToolError::Missing(tool.to_owned()));
+        }
         let reason = String::from_utf8_lossy(&stderr);
         return Err(ToolError::Failed(
             tool.to_owned(),
@@ -285,6 +288,58 @@ fn wait_until(child: &mut Child, timeout: Duration) -> Option<ExitStatus> {
             Err(_) => return None,
         }
     }
+}
+
+/// Reports whether exit status 127 represents a lost `posix_spawn` exec
+/// failure rather than a real exit from the tool.
+///
+/// POSIX allows `posix_spawn()` / `posix_spawnp()` to return success when
+/// `exec` fails and requires the child to exit 127 instead of reporting
+/// `errno` to the parent. Rust's `Command::spawn` uses `posix_spawnp()` on
+/// glibc 2.24+, which normally forwards `ENOENT` through a
+/// `CLONE_VM | CLONE_VFORK` shared stack, but not every environment or
+/// implementation preserves it: `qemu-user`, Valgrind, Linux/HPPA, and POSIX
+/// implementations such as OpenBSD surface a successful spawn followed by
+/// exit status 127 instead.
+///
+/// Treats exit 127 with no output as missing only when `tool` cannot be
+/// resolved to an executable; a real binary that exits 127 is still reported
+/// as failed.
+#[cfg(unix)]
+fn is_missing_exec_exit(tool: &str, status: Option<ExitStatus>) -> bool {
+    status.and_then(|status| status.code()) == Some(127) && !executable_exists(tool)
+}
+
+#[cfg(not(unix))]
+const fn is_missing_exec_exit(_tool: &str, _status: Option<ExitStatus>) -> bool {
+    false
+}
+
+/// Reports whether `tool` resolves to an executable file, matching the lookup
+/// rules `posix_spawnp()` uses: paths containing `/` are checked directly and
+/// bare names are searched across `PATH` (falling back to `/bin:/usr/bin` when
+/// `PATH` is unset).
+#[cfg(unix)]
+fn executable_exists(tool: &str) -> bool {
+    use std::{env, ffi::OsString, path::Path};
+
+    if tool.is_empty() {
+        return false;
+    }
+    if tool.contains('/') {
+        return is_executable_file(Path::new(tool));
+    }
+
+    let path_var = env::var_os("PATH").unwrap_or_else(|| OsString::from("/bin:/usr/bin"));
+    env::split_paths(&path_var).any(|dir| is_executable_file(&dir.join(tool)))
+}
+
+#[cfg(unix)]
+fn is_executable_file(path: &std::path::Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+
+    std::fs::metadata(path)
+        .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
 }
 
 /// Findings produced by the optional scanners.
@@ -354,6 +409,13 @@ mod tests {
     #[test]
     fn a_missing_binary_is_reported_as_missing() {
         let error = run("findomain-no-such-tool-exists", &[], 5).expect_err("must fail");
+        assert!(matches!(error, ToolError::Missing(_)));
+        assert!(error.to_string().contains("not installed"));
+    }
+
+    #[test]
+    fn a_missing_path_is_reported_as_missing() {
+        let error = run("/findomain-no-such-dir/no-such-tool", &[], 5).expect_err("must fail");
         assert!(matches!(error, ToolError::Missing(_)));
         assert!(error.to_string().contains("not installed"));
     }
@@ -524,5 +586,43 @@ mod tests {
     fn a_failing_tool_reports_its_first_error_line() {
         let error = run("ls", &["/definitely/not/here".to_owned()], 5).expect_err("must fail");
         assert!(matches!(error, ToolError::Failed(..)));
+    }
+
+    #[test]
+    fn a_tool_that_exits_127_is_still_reported_as_failed() {
+        // Exit 127 is also what posix_spawn uses when exec fails and errno is
+        // not returned to the parent; a resolvable binary exiting with that
+        // status must still be reported as Failed rather than Missing.
+        let error = run("sh", &["-c".to_owned(), "exit 127".to_owned()], 5).expect_err("must fail");
+        assert!(matches!(error, ToolError::Failed(..)));
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_lost_spawn_exec_failure_is_recognised_only_when_the_binary_cannot_be_resolved() {
+        let exit_127 = Command::new("sh")
+            .args(["-c", "exit 127"])
+            .status()
+            .expect("sh exists");
+        let exit_1 = Command::new("sh")
+            .args(["-c", "exit 1"])
+            .status()
+            .expect("sh exists");
+
+        assert!(is_missing_exec_exit(
+            "findomain-no-such-tool-exists",
+            Some(exit_127),
+        ));
+        assert!(is_missing_exec_exit(
+            "/findomain-no-such-dir/no-such-tool",
+            Some(exit_127),
+        ));
+        assert!(is_missing_exec_exit("", Some(exit_127)));
+        assert!(!is_missing_exec_exit("sh", Some(exit_127)));
+        assert!(!is_missing_exec_exit(
+            "findomain-no-such-tool-exists",
+            Some(exit_1),
+        ));
+        assert!(!is_missing_exec_exit("findomain-no-such-tool-exists", None));
     }
 }
