@@ -665,6 +665,45 @@ mod tests {
     }
 
     #[test]
+    fn retired_binaryedge_settings_do_not_break_existing_runs() {
+        use clap::Parser;
+
+        let settings = settings_from(&[
+            ("binaryedge_api_key", "obsolete-key"),
+            ("exclude_sources", "binaryedge,crtsh"),
+            ("shodan_api_key", "working-key"),
+        ]);
+        let configured = sources(&cli(), &settings);
+        assert!(configured.tokens.get("binaryedge").is_empty());
+        assert_eq!(configured.tokens.get("shodan"), &["working-key"]);
+        assert!(!configured.is_enabled("crtsh"));
+
+        for excluded in ["binaryedge", "binaryedge,shodan"] {
+            let cli = Cli::try_parse_from([
+                "findomain",
+                "--target",
+                "example.com",
+                "--exclude-sources",
+                excluded,
+            ])
+            .expect("legacy exclusion remains accepted");
+            let configured = sources(&cli, &settings);
+            assert!(configured.excluded.contains("binaryedge"));
+            if excluded.contains("shodan") {
+                assert!(!configured.is_enabled("shodan"));
+            }
+        }
+        assert!(Cli::try_parse_from([
+            "findomain",
+            "--target",
+            "example.com",
+            "--exclude-sources",
+            "typo-source",
+        ])
+        .is_err());
+    }
+
+    #[test]
     fn output_file_name_prefers_the_auto_generated_name() {
         assert_eq!(
             output_file_name(true, Some("https://www.example.com"), None),

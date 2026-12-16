@@ -14,16 +14,15 @@ pub mod models;
 use {
     crate::{config::Config, utils::random_from},
     models::{
-        AhrefsResponse, AlienVaultResponse, BinaryEdgeResponse, BufferoverResponse,
-        BuiltWithResponse, C99Response, CdxRecord, CensysResponse, CertCentralResponse,
-        CertSpotterIssuance, CirclLine, CommonCrawlIndex, CommonCrawlPages, CrtNameRecord,
-        DeepinfoResponse, DetectifyAsset, DnsRepoRecord, DnsdbLine, DnslyticsResponse,
-        FacebookResponse, FofaResponse, HunterResponse, IntelxResponse, IntoSubdomains,
-        LeakixRecord, MaltiverseResponse, MnemonicResponse, NamedHostList, NetlasResponse,
-        OnypheResponse, Paginated, PassiveDns360Response, PassiveTotalResponse,
-        PentestToolsResponse, PulsediveResponse, QuakeResponse, RelativeSubdomains,
-        SocRadarResponse, SpamhausResponse, ThreatBookResponse, UrlscanResponse, WhoisXmlResponse,
-        ZetalyticsResponse, ZoomEyeResponse,
+        AhrefsResponse, AlienVaultResponse, BufferoverResponse, BuiltWithResponse, C99Response,
+        CdxRecord, CensysResponse, CertCentralResponse, CertSpotterIssuance, CirclLine,
+        CommonCrawlIndex, CommonCrawlPages, CrtNameRecord, DeepinfoResponse, DetectifyAsset,
+        DnsRepoRecord, DnsdbLine, DnslyticsResponse, FacebookResponse, FofaResponse,
+        HunterResponse, IntelxResponse, IntoSubdomains, LeakixRecord, MaltiverseResponse,
+        MnemonicResponse, NamedHostList, NetlasResponse, OnypheResponse, Paginated,
+        PassiveDns360Response, PassiveTotalResponse, PentestToolsResponse, PulsediveResponse,
+        QuakeResponse, RelativeSubdomains, SocRadarResponse, SpamhausResponse, ThreatBookResponse,
+        UrlscanResponse, WhoisXmlResponse, ZetalyticsResponse, ZoomEyeResponse,
     },
     reqwest::{
         blocking::{Client, RequestBuilder, Response},
@@ -730,22 +729,6 @@ pub fn bevigil(context: &SourceContext, target: &str, api_key: &str) -> Option<H
         ))
         .header("X-Access-Token", api_key);
     fetch::<NamedHostList>(context, API, request)
-}
-
-/// `BinaryEdge`'s subdomain dataset.
-#[must_use]
-pub fn binaryedge(context: &SourceContext, target: &str, api_key: &str) -> Option<HashSet<String>> {
-    const API: &str = "BinaryEdge";
-    context.announce(API);
-
-    paginate(MAX_PAGES, |page| {
-        let request = context
-            .get(&format!(
-                "https://api.binaryedge.io/v2/query/domains/subdomain/{target}?page={page}"
-            ))
-            .header("X-KEY", api_key);
-        page_of::<BinaryEdgeResponse>(context, API, request, page)
-    })
 }
 
 /// Deepinfo's subdomain finder.

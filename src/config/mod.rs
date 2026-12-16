@@ -521,7 +521,6 @@ impl Sources {
 pub const CREDENTIAL_KEYS: &[(&str, &str)] = &[
     ("alienvault", "alienvault_api_key"),
     ("bevigil", "bevigil_api_key"),
-    ("binaryedge", "binaryedge_api_key"),
     ("bufferover_free", "bufferover_free_api_key"),
     ("bufferover_paid", "bufferover_paid_api_key"),
     ("builtwith", "builtwith_api_key"),
