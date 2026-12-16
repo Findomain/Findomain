@@ -430,7 +430,8 @@ fn list_keys_shows_every_credentialed_source_without_needing_a_target() {
         .iter()
         .any(|l| l.starts_with("alienvault") && l.contains("FINDOMAIN_ALIENVAULT_API_KEY")));
     assert!(lines.iter().any(|l| l.starts_with("shodan")));
-    assert!(lines.iter().any(|l| l.contains("42 sources take a key")));
+    assert!(!lines.iter().any(|l| l.contains("binaryedge")));
+    assert!(lines.iter().any(|l| l.contains("41 sources take a key")));
 }
 
 #[test]

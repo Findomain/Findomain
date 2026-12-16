@@ -123,11 +123,16 @@ pub struct Cli {
     pub string_exclude: Vec<String>,
 
     /// Exclude sources from searching subdomains in.
+    // Retired BinaryEdge stays accepted for old scripts, but is hidden from help.
     #[clap(
         use_value_delimiter = true,
         value_delimiter = ',',
         long = "exclude-sources",
-        value_parser = clap::builder::PossibleValuesParser::new(crate::discovery::all_source_ids())
+        value_parser = clap::builder::PossibleValuesParser::new(
+            crate::discovery::all_source_ids().into_iter()
+                .map(clap::builder::PossibleValue::new)
+                .chain([clap::builder::PossibleValue::new("binaryedge").hide(true)])
+        )
     )]
     pub exclude_sources: Vec<String>,
 

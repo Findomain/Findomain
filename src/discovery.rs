@@ -91,7 +91,6 @@ const KEYED_SOURCES: &[(&str, KeyedSource, bool)] = &[
     ("hackertarget", sources::hackertarget, false),
     ("alienvault", sources::alienvault, true),
     ("bevigil", sources::bevigil, true),
-    ("binaryedge", sources::binaryedge, true),
     ("builtwith", sources::builtwith, true),
     ("bufferover_free", bufferover_free, true),
     ("bufferover_paid", bufferover_paid, true),
@@ -241,6 +240,21 @@ mod tests {
     /// Sources that run with no configuration at all.
     fn default_source_count() -> usize {
         PLAIN_SOURCES.len() + KEYED_SOURCES.iter().filter(|(_, _, req)| !req).count()
+    }
+
+    #[test]
+    fn retired_binaryedge_is_never_scheduled_or_advertised() {
+        let mut config = Config::default();
+        let baseline = jobs(&config, "example.com").len();
+        config
+            .sources
+            .tokens
+            .set("binaryedge", vec!["obsolete-key".to_owned()]);
+        assert_eq!(jobs(&config, "example.com").len(), baseline);
+        assert!(!all_source_ids().contains(&"binaryedge"));
+        assert!(key_inventory(&config)
+            .iter()
+            .all(|entry| entry.source != "binaryedge"));
     }
 
     #[test]

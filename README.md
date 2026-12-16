@@ -75,7 +75,6 @@ walked to the last page.
 - [AnubisDB](https://jldc.me/anubis/)
 - [Arquivo.pt](https://arquivo.pt/api)
 - [BeVigil](https://bevigil.com/osint-api) `**`
-- [BinaryEdge](https://binaryedge.io) `**`
 - [BufferOver (free)](https://tls.bufferover.run) `**`
 - [BufferOver (paid)](https://rapidapi.com/bufferover/api/bufferover-run-tls) `**`
 - [BuiltWith](https://api.builtwith.com) `**`
@@ -184,6 +183,16 @@ APIs marked with `*` can *optionally* be used with an access token. Create one i
 **More APIs?**
 
 If you know other APIs that should be added, comment [here](https://github.com/Edu4rdSHL/findomain/issues/7).
+
+### Retired sources
+
+BinaryEdge shut down its standalone service on March 31, 2025
+([Coalition transition FAQ](https://help.coalitioninc.com/?article=binaryedge-transition-faq-34383910057371)).
+Findomain no longer queries its API. Existing `binaryedge_api_key` settings and
+`FINDOMAIN_BINARYEDGE_API_KEY` environment variables are ignored and may be removed.
+`--exclude-sources binaryedge` remains accepted as a no-op for existing scripts,
+including when combined with other exclusions. BinaryEdge is no longer listed
+as an available source or in `--list-keys`.
 
 # Installation
 

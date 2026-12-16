@@ -420,31 +420,6 @@ pub struct CdxRecord {
 }
 
 #[derive(Debug, Default, Deserialize)]
-pub struct BinaryEdgeResponse {
-    #[serde(default)]
-    pub events: HashSet<String>,
-    #[serde(default)]
-    pub page: usize,
-    #[serde(default)]
-    pub total: usize,
-    #[serde(default)]
-    pub pagesize: usize,
-}
-
-impl IntoSubdomains for BinaryEdgeResponse {
-    fn into_subdomains(self) -> HashSet<String> {
-        self.events
-    }
-}
-
-impl Paginated for BinaryEdgeResponse {
-    fn has_more(&self, _page: usize) -> bool {
-        // Every operand comes from the API, so the product is saturating.
-        self.pagesize != 0 && self.page.saturating_mul(self.pagesize) < self.total
-    }
-}
-
-#[derive(Debug, Default, Deserialize)]
 pub struct DeepinfoResponse {
     #[serde(default)]
     pub results: Vec<DeepinfoRecord>,
@@ -1215,30 +1190,10 @@ mod tests {
     }
 
     #[test]
-    fn binaryedge_stops_once_the_total_is_covered() {
-        let page: BinaryEdgeResponse =
-            parse(r#"{"events":["a.example.com"],"page":1,"total":250,"pagesize":100}"#);
-        assert!(page.has_more(1));
-
-        let last: BinaryEdgeResponse =
-            parse(r#"{"events":["a.example.com"],"page":3,"total":250,"pagesize":100}"#);
-        assert!(!last.has_more(3));
-
-        let broken: BinaryEdgeResponse = parse(r#"{"events":[],"page":1,"total":0,"pagesize":0}"#);
-        assert!(!broken.has_more(1));
-    }
-
-    #[test]
     fn absurd_pagination_counters_do_not_overflow() {
         // Every operand is attacker or bug controlled. The property under test
         // is that the arithmetic neither panics in debug nor wraps into a wrong
         // answer in release; saturating simply ends the walk.
-        let binaryedge: BinaryEdgeResponse = parse(&format!(
-            r#"{{"events":["a.example.com"],"page":{max},"total":{max},"pagesize":{max}}}"#,
-            max = usize::MAX
-        ));
-        assert!(!binaryedge.has_more(1));
-
         let zoomeye: ZoomEyeResponse = parse(&format!(
             r#"{{"matches":[{{"name":"a.example.com"}}],"total":{}}}"#,
             usize::MAX
@@ -1255,10 +1210,6 @@ mod tests {
     #[test]
     fn realistic_counters_still_drive_pagination() {
         // The saturating guard must not disturb ordinary paging decisions.
-        let more: BinaryEdgeResponse =
-            parse(r#"{"events":["a.example.com"],"page":1,"total":250,"pagesize":100}"#);
-        assert!(more.has_more(1));
-
         let zoomeye: ZoomEyeResponse =
             parse(r#"{"matches":[{"name":"a.example.com"},{"name":"b.example.com"}],"total":10}"#);
         assert!(zoomeye.has_more(1));
